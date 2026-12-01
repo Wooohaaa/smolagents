@@ -126,7 +126,10 @@ BASE_PYTHON_TOOLS = {
     "complex": complex,
 }
 
-# Non-exhaustive list of dangerous modules that should not be imported
+# Non-exhaustive list of modules that can escape the executor's restrictions.
+# This list is informational only: it does NOT block imports. Import access is
+# controlled solely by `authorized_imports`. Use a remote executor when running
+# untrusted code that may need these modules.
 DANGEROUS_MODULES = [
     "builtins",
     "io",
@@ -1748,6 +1751,13 @@ class LocalPythonExecutor(PythonExecutor):
         self.additional_authorized_imports = additional_authorized_imports
         self.authorized_imports = list(set(BASE_BUILTIN_MODULES) | set(self.additional_authorized_imports))
         self._check_authorized_imports_are_installed()
+        dangerous = sorted(set(self.additional_authorized_imports) & set(DANGEROUS_MODULES))
+        if dangerous or "*" in self.additional_authorized_imports:
+            logger.warning(
+                "The local Python executor is not a sandbox: authorizing dangerous modules (%s) "
+                "can escape its restrictions. Use a remote executor for untrusted code.",
+                ", ".join(dangerous or ["*"]),
+            )
         self.static_tools = None
         self.additional_functions = additional_functions or {}
         self.timeout_seconds = timeout_seconds
